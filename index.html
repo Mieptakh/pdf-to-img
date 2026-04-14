@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF to Image Pro | MicroHelix Tech Solutions</title>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+    <style>
+        :root {
+            --primary: #9C27B0;
+            --primary-hover: #9024ad;
+            --accent: #D4AF37; /* Gold touch */
+            --bg: #f4f5f7;
+            --card: #ffffff;
+            --text-main: #2c3e50;
+            --text-muted: #7f8c8d;
+        }
+
+        * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+        
+        body { background: var(--bg); color: var(--text-main); margin: 0; padding: 0; display: flex; flex-direction: column; min-height: 100vh; }
+        
+        .container { max-width: 1000px; margin: 40px auto; padding: 0 20px; flex: 1; width: 100%; }
+        
+        header { text-align: center; margin-bottom: 40px; }
+        header h1 { font-size: 2.5rem; margin-bottom: 5px; color: var(--text-main); }
+        header h1 span { color: var(--primary); }
+        header p { color: var(--text-muted); font-size: 1.1rem; }
+
+        /* Upload Area */
+        .drop-zone {
+            background: var(--card);
+            border: 2px dashed #bdc3c7;
+            border-radius: 12px;
+            padding: 50px 20px;
+            text-align: center;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.03);
+        }
+        .drop-zone:hover, .drop-zone.dragover { border-color: var(--primary); background: #fdf7ff; transform: translateY(-2px); }
+        .drop-zone svg { width: 50px; height: 50px; fill: var(--primary); margin-bottom: 15px; }
+        .drop-zone p { font-size: 1.2rem; margin: 0; font-weight: 500; }
+        
+        /* Config Panel */
+        .config-panel {
+            background: var(--card);
+            margin-top: 25px;
+            padding: 25px;
+            border-radius: 12px;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.03);
+        }
+        .control-group { display: flex; flex-direction: column; gap: 8px; }
+        .control-group label { font-weight: 600; font-size: 0.9rem; color: var(--text-main); }
+        select, input[type="number"] { padding: 10px; border: 1px solid #ddd; border-radius: 8px; font-size: 1rem; outline: none; transition: 0.2s; }
+        select:focus, input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(156, 39, 176, 0.1); }
+
+        .btn {
+            padding: 12px 24px; border: none; border-radius: 8px; font-weight: bold; font-size: 1rem;
+            cursor: pointer; transition: all 0.3s ease; width: 100%; display: flex; justify-content: center; align-items: center; gap: 10px;
+        }
+        .btn-primary { background: var(--primary); color: white; box-shadow: 0 4px 15px rgba(156, 39, 176, 0.3); }
+        .btn-primary:hover:not(:disabled) { background: var(--primary-hover); transform: translateY(-2px); box-shadow: 0 6px 20px rgba(156, 39, 176, 0.4); }
+        .btn-primary:disabled { background: #bdc3c7; cursor: not-allowed; box-shadow: none; transform: none; }
+
+        /* Progress Bar */
+        .progress-container { margin-top: 25px; display: none; }
+        .progress-bar-bg { width: 100%; height: 10px; background: #eee; border-radius: 10px; overflow: hidden; margin-bottom: 10px; }
+        .progress-bar-fill { height: 100%; background: linear-gradient(90deg, var(--primary), var(--accent)); width: 0%; transition: width 0.3s ease; }
+        .progress-text { font-size: 0.9rem; font-weight: 600; text-align: center; color: var(--text-muted); }
+
+        /* Gallery */
+        #gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 15px; margin-top: 30px; }
+        .result-card { background: white; padding: 8px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); text-align: center; }
+        .result-card img { width: 100%; height: 150px; object-fit: cover; border-radius: 4px; margin-bottom: 8px; border: 1px solid #eee; }
+        .result-card p { font-size: 0.8rem; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500;}
+        
+        /* Footer */
+        footer { text-align: center; padding: 20px; background: white; border-top: 1px solid #eee; font-size: 0.9rem; color: var(--text-muted); margin-top: auto; }
+        footer a { color: var(--primary); text-decoration: none; font-weight: 600; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>PDF<span>2</span>Image Pro</h1>
+        <p>Enterprise-Grade Batch Converter & ZIP Archiver</p>
+    </header>
+
+    <div class="drop-zone" id="drop-zone" onclick="document.getElementById('file-input').click()">
+        <svg viewBox="0 0 24 24"><path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.36 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13v4h-4v-4H7l5-5 5 5h-3z"/></svg>
+        <p id="file-label">Klik atau Tarik File PDF ke Sini</p>
+        <input type="file" id="file-input" accept="application/pdf" multiple style="display: none;">
+    </div>
+
+    <div class="config-panel">
+        <div class="control-group">
+            <label>Mode Konversi</label>
+            <select id="mode-select" onchange="togglePageInput()">
+                <option value="burst">Burst (Semua Halaman jadi ZIP)</option>
+                <option value="single">Ekstrak Halaman Tertentu</option>
+            </select>
+        </div>
+        
+        <div class="control-group" id="page-input-wrapper" style="display: none;">
+            <label>Halaman Target</label>
+            <input type="number" id="target-page" value="1" min="1">
+        </div>
+
+        <div class="control-group">
+            <label>Kualitas Gambar (DPI)</label>
+            <select id="quality-select">
+                <option value="1.5">Standard (Web)</option>
+                <option value="2.5" selected>High (Print & Presentasi)</option>
+                <option value="4.0">Ultra (Maximum Detail)</option>
+            </select>
+        </div>
+
+        <div class="control-group" style="justify-content: flex-end;">
+            <button id="start-btn" class="btn btn-primary" disabled>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                Proses & Download
+            </button>
+        </div>
+    </div>
+
+    <div class="progress-container" id="progress-container">
+        <div class="progress-bar-bg">
+            <div class="progress-bar-fill" id="progress-bar"></div>
+        </div>
+        <div class="progress-text" id="progress-text">Memulai proses...</div>
+    </div>
+
+    <div id="gallery"></div>
+</div>
+
+<footer>
+    &copy; 2026 PT MicroHelix Tech Solutions | <a href="https://instagram.com/microhelitechsolus" target="_blank">@microhelitechsolus</a>
+</footer>
+
+<script>
+    // Inisialisasi PDF.js Worker
+    const pdfjsLib = window['pdfjs-dist/build/pdf'];
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+    // Elements
+    const fileInput = document.getElementById('file-input');
+    const dropZone = document.getElementById('drop-zone');
+    const startBtn = document.getElementById('start-btn');
+    const gallery = document.getElementById('gallery');
+    const modeSelect = document.getElementById('mode-select');
+    const qualitySelect = document.getElementById('quality-select');
+    const progressBar = document.getElementById('progress-bar');
+    const progressText = document.getElementById('progress-text');
+    const progressContainer = document.getElementById('progress-container');
+    
+    let selectedFiles = [];
+
+    // Drag and Drop Logic
+    dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('dragover'); });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+    dropZone.addEventListener('drop', (e) => {
+        e.preventDefault(); dropZone.classList.remove('dragover');
+        if (e.dataTransfer.files.length) handleFiles(e.dataTransfer.files);
+    });
+
+    fileInput.addEventListener('change', (e) => handleFiles(e.target.files));
+
+    function handleFiles(files) {
+        selectedFiles = Array.from(files).filter(f => f.type === 'application/pdf');
+        if (selectedFiles.length > 0) {
+            document.getElementById('file-label').innerHTML = `<strong>${selectedFiles.length} file PDF siap diproses</strong><br><span style="font-size:0.9rem; color:#7f8c8d;">Klik untuk mengubah pilihan</span>`;
+            startBtn.disabled = false;
+        } else {
+            alert("Harap masukkan file berekstensi PDF.");
+        }
+    }
+
+    function togglePageInput() {
+        const isSingle = modeSelect.value === 'single';
+        document.getElementById('page-input-wrapper').style.display = isSingle ? 'flex' : 'none';
+        startBtn.innerHTML = isSingle ? 'Proses Halaman' : 'Proses & Download ZIP';
+    }
+
+    // Core Processing
+    startBtn.addEventListener('click', async () => {
+        const mode = modeSelect.value;
+        const targetPageNum = parseInt(document.getElementById('target-page').value);
+        const scale = parseFloat(qualitySelect.value);
+        
+        startBtn.disabled = true;
+        gallery.innerHTML = '';
+        progressContainer.style.display = 'block';
+        
+        const zip = new JSZip(); // Init JSZip
+        let totalPagesToProcess = 0;
+        let pagesProcessed = 0;
+
+        try {
+            // Kalkulasi total tugas untuk progress bar
+            for (const file of selectedFiles) {
+                const arrayBuffer = await file.arrayBuffer();
+                const pdf = await pdfjsLib.getDocument(arrayBuffer).promise;
+                totalPagesToProcess += (mode === 'single') ? 1 : pdf.numPages;
+            }
+
+            // Mulai Eksekusi
+            for (let i = 0; i < selectedFiles.length; i++) {
+                const file = selectedFiles[i];
+                const arrayBuffer = await file.arrayBuffer();
+                const pdf = await pdfjsLib.getDocument(arrayBuffer).promise;
+                const cleanFileName = file.name.replace('.pdf', '');
+
+                if (mode === 'single') {
+                    if (targetPageNum <= pdf.numPages) {
+                        progressText.innerText = `Memproses: ${cleanFileName} (Hal ${targetPageNum})`;
+                        const blob = await renderPageToBlob(pdf, targetPageNum, scale);
+                        zip.file(`${cleanFileName}_Page_${targetPageNum}.png`, blob);
+                        createThumbnail(blob, `${cleanFileName} (Hal ${targetPageNum})`);
+                        updateProgress(++pagesProcessed, totalPagesToProcess);
+                    }
+                } else {
+                    const folder = zip.folder(cleanFileName); // Buat folder di dalam ZIP untuk tiap PDF
+                    for (let n = 1; n <= pdf.numPages; n++) {
+                        progressText.innerText = `Memproses: ${cleanFileName} (Hal ${n}/${pdf.numPages})`;
+                        const blob = await renderPageToBlob(pdf, n, scale);
+                        folder.file(`${cleanFileName}_Page_${n.toString().padStart(3, '0')}.png`, blob);
+                        
+                        // Limit thumbnail DOM creation to prevent browser lag on huge files
+                        if (pagesProcessed < 30) createThumbnail(blob, `Hal ${n}`); 
+                        
+                        updateProgress(++pagesProcessed, totalPagesToProcess);
+                    }
+                }
+            }
+
+            // Generate and Download ZIP
+            progressText.innerText = "Membuat file ZIP, mohon tunggu...";
+            const zipContent = await zip.generateAsync({ type: "blob", compression: "STORE" }); // STORE is faster for images
+            
+            const downloadLink = document.createElement("a");
+            downloadLink.href = URL.createObjectURL(zipContent);
+            downloadLink.download = `MicroHelix_PDF_Export_${new Date().getTime()}.zip`;
+            downloadLink.click();
+            
+            progressText.innerText = "Selesai! File ZIP berhasil diunduh.";
+            progressBar.style.background = "#2ecc71"; // Success Green
+            
+        } catch (err) {
+            console.error(err);
+            progressText.innerText = "Terjadi kesalahan saat memproses PDF.";
+            progressBar.style.background = "#e74c3c"; // Error Red
+        }
+
+        startBtn.disabled = false;
+        setTimeout(() => { 
+            progressContainer.style.display = 'none'; 
+            progressBar.style.width = '0%';
+            progressBar.style.background = "linear-gradient(90deg, var(--primary), var(--accent))";
+        }, 5000);
+    });
+
+    // Helper: Render to Blob (Memory Efficient)
+    async function renderPageToBlob(pdf, pageNum, scale) {
+        const page = await pdf.getPage(pageNum);
+        const viewport = page.getViewport({ scale: scale });
+        
+        const canvas = document.createElement('canvas');
+        const context = canvas.getContext('2d');
+        canvas.height = viewport.height;
+        canvas.width = viewport.width;
+
+        await page.render({ canvasContext: context, viewport: viewport }).promise;
+        
+        return new Promise((resolve) => {
+            canvas.toBlob((blob) => {
+                resolve(blob);
+                canvas.width = 0; canvas.height = 0; // Force memory cleanup
+            }, 'image/png');
+        });
+    }
+
+    // Helper: Update Progress Bar
+    function updateProgress(current, total) {
+        const percentage = (current / total) * 100;
+        progressBar.style.width = `${percentage}%`;
+    }
+
+    // Helper: Display Thumbnail
+    function createThumbnail(blob, labelText) {
+        const url = URL.createObjectURL(blob);
+        const card = document.createElement('div');
+        card.className = 'result-card';
+        card.innerHTML = `
+            <img src="${url}" loading="lazy">
+            <p title="${labelText}">${labelText}</p>
+        `;
+        gallery.appendChild(card);
+    }
+</script>
+
+</body>
+</html>
